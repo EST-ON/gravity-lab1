@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Гравитация Лабораториясы | PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap');
+
+        body {
+            background-color: #0b0d17;
+            color: #e0e6ed;
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden; /* Scroll жоқ, толық экран */
+        }
+
+        h1, h2, .tech-font { font-family: 'Orbitron', sans-serif; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .slider-thumb {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #475569;
+            border-radius: 2px;
+            outline: none;
+        }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            transition: .2s;
+        }
+        .slider-thumb::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 10px #38bdf8; }
+        
+        @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .animate-crash { animation: pulse-red 1s infinite; }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <header class="h-16 flex items-center justify-between px-6 border-b border-slate-700 bg-slate-900/80">
+        <div class="flex items-center gap-3">
+            <div class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></div>
+            <h1 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 tracking-wider">
+                GRAVITY<span class="text-white">LAB</span>
+            </h1>
+        </div>
+        <div class="flex gap-4 text-xs font-mono text-gray-400">
+            <span>V = <span id="disp-v" class="text-cyan-300">0</span> m/s</span>
+            <span>R = <span id="disp-r" class="text-yellow-300">0</span> km</span>
+            <span>STATUS: <span id="sys-status" class="text-green-400">ACTIVE</span></span>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <aside class="w-80 flex flex-col glass-panel border-r border-slate-700 z-10 overflow-y-auto">
+            
+            <div class="flex border-b border-slate-700">
+                <button onclick="switchTab('controls')" id="tab-controls" class="flex-1 py-3 text-sm font-bold bg-slate-800 text-cyan-400 border-b-2 border-cyan-400 transition">БАСҚАРУ</button>
+                <button onclick="switchTab('theory')" id="tab-theory" class="flex-1 py-3 text-sm font-bold text-gray-400 hover:text-white transition">ТЕОРИЯ</button>
+            </div>
+
+            <div id="content-controls" class="p-5 space-y-6">
+                <div class="bg-blue-900/30 border border-blue-500/30 p-4 rounded-lg">
+                    <h3 class="text-cyan-400 font-bold mb-1 text-sm flex items-center gap-2">
+                        🚀 МИССИЯ:
+                    </h3>
+                    <p class="text-xs text-gray-300 leading-relaxed">
+                        Спутникті ғаламшарға құлатпай және ғарышқа ұшырып жібермей, <span class="text-white font-bold">тұрақты дөңгелек орбитаға</span> шығар.
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs text-gray-400 uppercase font-bold tracking-wider">Бастапқы Жылдамдық (v0)</label>
+                        <div class="flex items-center gap-3 mt-1">
+                            <input type="range" id="input-speed" min="0" max="8" step="0.1" value="3.5" class="slider-thumb flex-1">
+                            <span id="val-speed" class="text-sm font-mono w-10 text-right">3.5</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs text-gray-400 uppercase font-bold tracking-wider">Спутник Қашықтығы (R)</label>
+                        <div class="flex items-center gap-3 mt-1">
+                            <input type="range" id="input-dist" min="100" max="350" step="10" value="200" class="slider-thumb flex-1">
+                            <span id="val-dist" class="text-sm font-mono w-10 text-right">200</span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="text-xs text-gray-400 uppercase font-bold tracking-wider">Ғаламшар Массасы (M)</label>
+                        <div class="flex items-center gap-3 mt-1">
+                            <input type="range" id="input-mass" min="50" max="200" step="10" value="100" class="slider-thumb flex-1">
+                            <span id="val-mass" class="text-sm font-mono w-10 text-right">100</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="resetSim()" class="bg-slate-700 hover:bg-slate-600 text-white py-2 rounded text-sm font-bold transition">🔁 RESET</button>
+                    <button onclick="togglePause()" id="btn-pause" class="bg-cyan-600 hover:bg-cyan-500 text-white py-2 rounded text-sm font-bold transition">⏸ PAUSE</button>
+                </div>
+
+                <div class="border-t border-slate-700 pt-4">
+                    <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+                        <input type="checkbox" id="chk-vectors" checked class="accent-cyan-500">
+                        Векторларды көрсету (Күш/Жылдамдық)
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer mt-2">
+                        <input type="checkbox" id="chk-trail" checked class="accent-cyan-500">
+                        Траектория ізін қалдыру
+                    </label>
+                </div>
+            </div>
+
+            <div id="content-theory" class="p-5 hidden text-sm text-gray-300 space-y-4">
+                <h3 class="text-white font-bold text-lg">Бүкіләлемдік тартылыс заңы</h3>
+                <p>Кез келген екі дене бір-біріне массаларының көбейтіндісіне тура, ал арақашықтығының квадратына кері пропорционал күшпен тартылады.</p>
+                
+                <div class="bg-slate-800 p-3 rounded border border-slate-600 font-mono text-center text-cyan-300 text-lg">
+                    F = G · (M · m) / R²
+                </div>
+
+                <ul class="list-disc pl-4 space-y-1">
+                    <li><strong>F</strong> - Тартылыс күші (Ньютон)</li>
+                    <li><strong>G</strong> - Гравитациялық тұрақты</li>
+                    <li><strong>M, m</strong> - Денелердің массалары</li>
+                    <li><strong>R</strong> - Арақашықтық</li>
+                </ul>
+
+                <h4 class="text-white font-bold mt-4">Космостық жылдамдықтар</h4>
+                <p>Спутник орбитада қалуы үшін тепкіш күш тартылыс күшіне тең болуы керек:</p>
+                <div class="font-mono text-yellow-300 mt-1">v = √(GM / R)</div>
+                <p class="text-xs text-gray-500 mt-2">Егер жылдамдық аз болса, дене құлайды. Егер тым көп болса, ғарышқа ұшып кетеді.</p>
+            </div>
+        </aside>
+
+        <main class="flex-1 relative bg-black flex flex-col">
+            <div id="canvas-container" class="flex-1 relative w-full h-full cursor-crosshair"></div>
+            
+            <div class="h-40 glass-panel border-t border-slate-700 p-4 flex gap-4">
+                <div class="w-1/3 flex flex-col justify-center">
+                    <h4 class="text-xs text-gray-400 font-bold mb-2">ЭНЕРГИЯ БАЛАНСЫ</h4>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-cyan-400">Кинетикалық (Ek):</span>
+                            <span id="val-ek" class="font-mono">0 J</span>
+                        </div>
+                        <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                            <div id="bar-ek" class="h-full bg-cyan-400 w-0 transition-all duration-300"></div>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <span class="text-yellow-400">Потенциалдық (Ep):</span>
+                            <span id="val-ep" class="font-mono">0 J</span>
+                        </div>
+                        <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                            <div id="bar-ep" class="h-full bg-yellow-400 w-0 transition-all duration-300"></div>
+                        </div>
+                        
+                        <div class="flex justify-between border-t border-slate-600 pt-1">
+                            <span class="text-white">Толық Энергия (E):</span>
+                            <span id="val-et" class="font-mono">0 J</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="w-2/3 relative">
+                    <h4 class="text-xs text-gray-400 font-bold absolute top-0 left-0">АРАҚАШЫҚТЫҚ ГРАФИГІ (R vs t)</h4>
+                    <canvas id="chartCanvas" class="w-full h-full"></canvas>
+                </div>
+            </div>
+
+            <div id="message-overlay" class="absolute top-10 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full bg-red-500/90 text-white font-bold hidden shadow-[0_0_20px_rgba(239,68,68,0.6)] animate-bounce">
+                ⚠️ АПАТ! СПУТНИК ҚҰЛАДЫ!
+            </div>
+            <div id="success-overlay" class="absolute top-10 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full bg-green-500/90 text-white font-bold hidden shadow-[0_0_20px_rgba(34,197,94,0.6)]">
+                ✅ ТҰРАҚТЫ ОРБИТАҒА ШЫҚТЫ!
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. SETUP & STATE ---
+        let planet, satellite;
+        let G = 100; // Гравитациялық тұрақты (визуализация үшін масштабталған)
+        let isPaused = false;
+        let trail = [];
+        let timeStep = 0.5; // Уақыт қадамы
+        
+        // Chart Data
+        let chartInstance;
+        let dataPoints = [];
+        const MAX_DATA_POINTS = 100;
+
+        // --- 2. P5.JS FUNCTIONS ---
+        function setup() {
+            let container = document.getElementById('canvas-container');
+            let canvas = createCanvas(container.offsetWidth, container.offsetHeight);
+            canvas.parent('canvas-container');
+            
+            // График инициализациясы
+            initChart();
+            
+            // Жүйені бастау
+            resetSim();
+        }
+
+        function windowResized() {
+            let container = document.getElementById('canvas-container');
+            resizeCanvas(container.offsetWidth, container.offsetHeight);
+        }
+
+        function draw() {
+            if (isPaused) return;
+
+            // Background with simple stars
+            background(11, 13, 23); 
+            drawStars();
+
+            // Physics Update
+            updatePhysics();
+
+            // Draw System
+            drawTrail();
+            drawPlanet();
+            drawSatellite();
+            drawVectors();
+            drawGrid();
+
+            // UI Update
+            updateUI();
+        }
+
+        // --- 3. PHYSICS ENGINE ---
+        function resetSim() {
+            let mMass = parseFloat(document.getElementById('input-mass').value);
+            let sDist = parseFloat(document.getElementById('input-dist').value);
+            let sSpeed = parseFloat(document.getElementById('input-speed').value);
+
+            planet = createVector(width / 2, height / 2);
+            planet.mass = mMass;
+            planet.radius = 40;
+
+            satellite = {
+                pos: createVector(width / 2, height / 2 - sDist),
+                vel: createVector(sSpeed, 0),
+                acc: createVector(0, 0),
+                mass: 10,
+                radius: 10,
+                crashed: false,
+                escaped: false
+            };
+
+            trail = [];
+            dataPoints = [];
+            document.getElementById('message-overlay').style.display = 'none';
+            document.getElementById('success-overlay').style.display = 'none';
+            document.getElementById('sys-status').innerText = "ACTIVE";
+            document.getElementById('sys-status').className = "text-green-400";
+            
+            isPaused = false;
+            loop();
+        }
+
+        function updatePhysics() {
+            if (satellite.crashed || satellite.escaped) return;
+
+            // 1. Вектор: Спутниктен планетаға
+            let force = p5.Vector.sub(planet, satellite.pos);
+            let distance = force.mag();
+            let direction = force.copy().normalize();
+
+            // Соқтығысуды тексеру
+            if (distance < planet.radius + satellite.radius) {
+                satellite.crashed = true;
+                triggerCrash();
+                return;
+            }
+            // Тым алысқа кету (Экраннан тыс)
+            if (distance > width * 1.5) {
+                satellite.escaped = true;
+                document.getElementById('sys-status').innerText = "LOST SIGNAL";
+                document.getElementById('sys-status').className = "text-red-500";
+                noLoop();
+                return;
+            }
+
+            // Тұрақты орбита тексеру (Жасыл аймақ)
+            // Идеалды жылдамдық: v = sqrt(GM/r)
+            let idealV = Math.sqrt((G * planet.mass) / distance);
+            let currentV = satellite.vel.mag();
+            // Егер ауытқу 10%-дан аз болса және уақыт өтсе
+            if (Math.abs(currentV - idealV) < 0.5 && trail.length > 200) {
+                 document.getElementById('success-overlay').style.display = 'block';
+            }
+
+            // 2. Ньютонның тартылыс заңы: F = (G * M * m) / r^2
+            let strength = (G * planet.mass * satellite.mass) / (distance * distance);
+            force.setMag(strength);
+
+            // 3. Қозғалыс (Euler Integration)
+            // a = F / m
+            satellite.acc = force.div(satellite.mass);
+            satellite.vel.add(p5.Vector.mult(satellite.acc, timeStep));
+            satellite.pos.add(p5.Vector.mult(satellite.vel, timeStep));
+
+            // Траекторияға қосу
+            if (frameCount % 3 === 0 && document.getElementById('chk-trail').checked) {
+                trail.push(satellite.pos.copy());
+                if (trail.length > 300) trail.shift();
+            }
+
+            // Chart Data Update
+            updateChartData(distance);
+        }
+
+        // --- 4. DRAWING FUNCTIONS ---
+        function drawPlanet() {
+            // Glow effect
+            noStroke();
+            fill(56, 189, 248, 50); // Light blue glow
+            ellipse(planet.x, planet.y, planet.radius * 2.5);
+            fill(56, 189, 248, 100);
+            ellipse(planet.x, planet.y, planet.radius * 1.5);
+            
+            // Core
+            fill(14, 165, 233); // Sky-500
+            stroke(255);
+            strokeWeight(2);
+            ellipse(planet.x, planet.y, planet.radius * 2);
+            
+            // Label
+            fill(255); noStroke(); textAlign(CENTER); textSize(10);
+            text("PLANET", planet.x, planet.y + 4);
+        }
+
+        function drawSatellite() {
+            if (satellite.crashed) return;
+
+            fill(250, 204, 21); // Yellow-400
+            noStroke();
+            ellipse(satellite.pos.x, satellite.pos.y, satellite.radius * 2);
+            
+            // Solar panels (visual decoration)
+            stroke(200); strokeWeight(2);
+            line(satellite.pos.x - 8, satellite.pos.y, satellite.pos.x + 8, satellite.pos.y);
+        }
+
+        function drawTrail() {
+            if (!document.getElementById('chk-trail').checked) return;
+            noFill();
+            beginShape();
+            for (let i = 0; i < trail.length; i++) {
+                let alpha = map(i, 0, trail.length, 0, 255);
+                stroke(250, 204, 21, alpha);
+                strokeWeight(2);
+                vertex(trail[i].x, trail[i].y);
+            }
+            endShape();
+        }
+
+        function drawVectors() {
+            if (!document.getElementById('chk-vectors').checked || satellite.crashed) return;
+
+            // Velocity Vector (Green)
+            let vScale = 20;
+            stroke(74, 222, 128); // Green-400
+            strokeWeight(2);
+            drawArrow(satellite.pos, p5.Vector.mult(satellite.vel, vScale), "v");
+
+            // Force Vector (Red)
+            // Re-calculate force direction for drawing
+            let forceDir = p5.Vector.sub(planet, satellite.pos).normalize();
+            let fScale = 40; 
+            stroke(248, 113, 113); // Red-400
+            drawArrow(satellite.pos, p5.Vector.mult(forceDir, fScale), "F");
+        }
+
+        function drawArrow(base, vec, label) {
+            push();
+            translate(base.x, base.y);
+            line(0, 0, vec.x, vec.y);
+            rotate(vec.heading());
+            let arrowSize = 5;
+            translate(vec.mag() - arrowSize, 0);
+            triangle(0, arrowSize / 2, 0, -arrowSize / 2, arrowSize, 0);
+            
+            // Text Label
+            rotate(-vec.heading());
+            fill(255); noStroke(); textSize(10);
+            text(label, 10, 10);
+            pop();
+        }
+
+        function drawGrid() {
+             stroke(255, 10);
+             strokeWeight(1);
+             for (let x = 0; x < width; x += 50) line(x, 0, x, height);
+             for (let y = 0; y < height; y += 50) line(0, y, width, y);
+        }
+
+        function drawStars() {
+            // Static stars background
+            randomSeed(42); // Always same stars
+            fill(255); noStroke();
+            for(let i=0; i<100; i++) {
+                let x = random(width);
+                let y = random(height);
+                let s = random(1, 3);
+                ellipse(x, y, s);
+            }
+        }
+
+        // --- 5. LOGIC & UI HELPERS ---
+        function triggerCrash() {
+            document.getElementById('message-overlay').style.display = 'block';
+            document.getElementById('sys-status').innerText = "CRITICAL FAILURE";
+            document.getElementById('sys-status').className = "text-red-500 animate-pulse";
+            
+            // Explosion visual
+            fill(239, 68, 68);
+            ellipse(satellite.pos.x, satellite.pos.y, 50);
+            noLoop();
+        }
+
+        function updateUI() {
+            // Speed & Distance Display
+            let dist = Math.floor(p5.Vector.dist(planet, satellite.pos));
+            let vel = satellite.vel.mag().toFixed(2);
+            
+            document.getElementById('disp-r').innerText = dist;
+            document.getElementById('disp-v').innerText = vel;
+
+            // Energy Calculations
+            // Ek = 0.5 * m * v^2
+            let Ek = 0.5 * satellite.mass * (vel * vel);
+            // Ep = - G * M * m / r  (Simplified scaling for display)
+            let Ep = (G * planet.mass * satellite.mass) / dist; 
+            
+            let displayEk = Math.floor(Ek * 10);
+            let displayEp = Math.floor(Ep * 10);
+            let displayEt = displayEk - displayEp; // Total
+
+            document.getElementById('val-ek').innerText = displayEk;
+            document.getElementById('val-ep').innerText = displayEp;
+            document.getElementById('val-et').innerText = displayEt;
+
+            // Bar animations
+            let maxE = 50000; // Arbitrary max for bar scale
+            document.getElementById('bar-ek').style.width = Math.min(100, (displayEk / maxE) * 100) + "%";
+            document.getElementById('bar-ep').style.width = Math.min(100, (displayEp / maxE) * 100) + "%";
+        }
+
+        function switchTab(tab) {
+            if(tab === 'controls') {
+                document.getElementById('content-controls').classList.remove('hidden');
+                document.getElementById('content-theory').classList.add('hidden');
+                document.getElementById('tab-controls').classList.add('border-b-2', 'border-cyan-400', 'text-cyan-400');
+                document.getElementById('tab-controls').classList.remove('text-gray-400');
+                document.getElementById('tab-theory').classList.remove('border-b-2', 'border-cyan-400', 'text-cyan-400');
+                document.getElementById('tab-theory').classList.add('text-gray-400');
+            } else {
+                document.getElementById('content-controls').classList.add('hidden');
+                document.getElementById('content-theory').classList.remove('hidden');
+                document.getElementById('tab-controls').classList.remove('border-b-2', 'border-cyan-400', 'text-cyan-400');
+                document.getElementById('tab-controls').classList.add('text-gray-400');
+                document.getElementById('tab-theory').classList.add('border-b-2', 'border-cyan-400', 'text-cyan-400');
+                document.getElementById('tab-theory').classList.remove('text-gray-400');
+            }
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            let btn = document.getElementById('btn-pause');
+            if(isPaused) {
+                noLoop();
+                btn.innerText = "▶ PLAY";
+                btn.classList.add('bg-green-600');
+                btn.classList.remove('bg-cyan-600');
+            } else {
+                loop();
+                btn.innerText = "⏸ PAUSE";
+                btn.classList.add('bg-cyan-600');
+                btn.classList.remove('bg-green-600');
+            }
+        }
+
+        // Input Listeners
+        ['input-speed', 'input-dist', 'input-mass'].forEach(id => {
+            document.getElementById(id).addEventListener('input', function(e) {
+                // Update label
+                document.getElementById(id.replace('input', 'val')).innerText = e.target.value;
+                // Live update if not playing (preview)
+                if(isPaused) resetSim();
+            });
+            // Reset on change end
+            document.getElementById(id).addEventListener('change', resetSim);
+        });
+
+        // --- 6. CHART.JS INTEGRATION ---
+        function initChart() {
+            const ctx = document.getElementById('chartCanvas').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Қашықтық (R)',
+                        data: [],
+                        borderColor: '#38bdf8',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: false },
+                        y: { 
+                            grid: { color: '#334155' },
+                            ticks: { color: '#94a3b8', font: {size: 10} }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartData(dist) {
+            if (frameCount % 5 !== 0) return; // Update every 5th frame to save performance
+
+            dataPoints.push(dist);
+            if (dataPoints.length > MAX_DATA_POINTS) dataPoints.shift();
+
+            chartInstance.data.labels = dataPoints.map((_, i) => i);
+            chartInstance.data.datasets[0].data = dataPoints;
+            chartInstance.update();
+        }
+
+    </script>
+</body>
+</html>
